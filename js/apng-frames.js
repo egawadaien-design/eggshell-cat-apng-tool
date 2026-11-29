@@ -2,9 +2,12 @@
  * 蛋殼喵 APNG 工具 — 影格管理
  * 檔案匯入 / APNG、GIF、WebP 拆格 / 排序 / 時間軸與卡片渲染 / 播放控制 / 清空
  * @author [DaiEn]
- * @Date: 2026-11-26
- * @Correction: 18
- * 本次修正：APNG 頁支援匯入影片（MP4／MOV／WebM）——importVideo()（L484 附近）用 <video> + seek
+ * @Date: 2026-11-29
+ * @Correction: 19
+ * 本次修正：播放資訊列的總時間由「百分之一秒（兩位小數）」改為「毫秒（三位小數）」——
+ *           updatePlaybackInfo()（L904 附近）直接以整數 totalMs 拆分 m／s／ms，避開浮點數進位導致
+ *           毫秒位歸零或滿 100 未進位；格式 00:02.045，FPS 仍維持一位小數不變。
+ * 上次修正：APNG 頁支援匯入影片（MP4／MOV／WebM）——importVideo()（L484 附近）用 <video> + seek
  *           + drawImage 抽格，不引入 demux 套件：10fps 取樣、夾在 5～20 格、只取前 4 秒、
  *           延遲均分但總和鎖在整數秒（LINE 規格）、取樣畫布長邊上限 512px；
  *           addFiles 分流加入 isVideo，影片解不開時給 videoFail 專屬訊息（HEVC／AV1）
@@ -909,10 +912,10 @@ function updatePlaybackInfo() {
 	const totalSec = totalMs / 1000;
 	const fps = totalSec > 0 ? (previewUrls.length / totalSec).toFixed(1) : '0.0';
 	posEl.textContent = t('fps', {fps});
-	const m = Math.floor(totalSec / 60);
-	const s = Math.floor(totalSec % 60);
-	const ms = Math.round((totalSec % 1) * 100);
-	timeEl.textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${String(ms).padStart(2,'0')}`;
+	const m = Math.floor(totalMs / 60000);
+	const s = Math.floor((totalMs % 60000) / 1000);
+	const ms = totalMs % 1000;
+	timeEl.textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${String(ms).padStart(3,'0')}`;
 }
 
 // ============================================================
