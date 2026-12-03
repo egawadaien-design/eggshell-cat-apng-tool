@@ -2,8 +2,14 @@
  * 蛋殼喵 APNG 工具 — 編碼輸出
  * PNG CRC32 / acTL 循環次數 / UPNG 編碼 / GIF 輸出 / 動畫 WEBP 觸發 / LINE 規範警告 / 語言重繪
  * @author [DaiEn]
- * @Date: 2026-11-26
- * @Correction: 16
+ * @Date: 2026-12-02
+ * @Correction: 17
+ * 2026-12-02 修正（第 17 版）：減色目標從寫死的 300KB 改成「檔案大小上限（自動減色）」下拉——
+ *                 不限制（0，預設）／1MB／500KB／300KB，APNG／GIF／WEBP 共用同一個目標；
+ *                 新增 readShrinkTargetKB()／readShrinkTargetBytes()，每次生成前讀一次存進
+ *                 shrinkTarget（編碼途中改選單不會讓同一份輸出前後用不同門檻），
+ *                 並用 localStorage（apng-shrink-target）記住上次的選擇。
+ *                 預設「不限制」＝舊版未勾選，三種格式的輸出位元完全不變。
  * 2026-11-26 修正（第 16 版）：APNG／WEBP 減色後「有顏色的地方也變透明」。
  *                 原因：直方圖把「實心（a=255）」與「羽化邊（a<255）」混在一起，
  *                 median-cut 低色數時同一個盒子同時裝著兩者，色票 alpha 取平均（例 233）；
@@ -182,10 +188,13 @@ function renderApngSummary() {
 		loopInfo += t('loopInfLoop');
 	}
 	fileInfo.textContent = t('fileInfo', {w: r.w, h: r.h, n: r.n, loopInfo: loopInfo, size: (r.bytes / 1024).toFixed(1)});
-	// 減色過就講「從幾色降到幾色、實際幾 KB」；沒減色維持原本的完成訊息
-	if (r.shrink) {
+	// 減色過就講「從幾色降到幾色、實際幾 KB」；沒減色維持原本的完成訊息。
+	// 第一階（256 色）就達標時 from === to，等於「其實沒減到色」，也走原本的完成訊息，
+	// 免得選 1MB 這種寬目標卻跳出「自動減色 256 → 256 色」的怪句；
+	// 但「已降到最低階仍超標」一定要留提醒，所以 over 優先。
+	if (r.shrink && (r.shrink.over || r.shrink.from !== r.shrink.to)) {
 		status.innerHTML = t(r.shrink.over ? 'doneShrinkMiss' : 'doneShrink',
-			{n: r.n, from: r.shrink.from, to: r.shrink.to, kb: r.shrink.kb});
+			{n: r.n, from: r.shrink.from, to: r.shrink.to, kb: r.shrink.kb, target: r.shrink.targetKB});
 	} else {
 		status.innerHTML = t('done', {n: r.n});
 	}
@@ -479,14 +488,44 @@ function downscaleHighQuality(bitmap, tw, th) {
 //     ② 對應時加 4×4 Bayer 有序抖動，用空間上的疏密把被砍掉的色階補回來
 //     ③ 自己組 APNG：IHDR(調色盤 8bit)＋PLTE＋tRNS＋acTL＋fcTL/IDAT/fdAT，
 //        索引值用 pako level 9 壓，濾鏡在 None／Up 之間取小的那個
-//     ④ 由 256 色往下逐階試（256→192→128→…→16），一達到 300KB 就停手
+//     ④ 由 256 色往下逐階試（256→192→128→…→16），一達到所選目標就停手
 //   勾選框沒勾時完全不會走進這裡，輸出與舊版一模一樣。
 // ============================================================
 
 const SHRINK_BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];  // 4×4 有序抖動矩陣（值 0–15）
-const SHRINK_TARGET = 300 * 1024;                                             // 目標：300KB（300×1024）
+// 目標大小由「檔案大小上限（自動減色）」下拉決定：#shrinkTarget 的 value 就是 KB 數（1MB 寫 1024），
+// 0 = 不限制（走舊流程，完全不減色）。每次生成前讀一次存進 shrinkTarget，
+// 避免使用者在編碼途中改選單，同一份輸出前後卻用不同門檻。
+const SHRINK_TARGET_LS_KEY = 'apng-shrink-target';                            // 記住上次選的目標（localStorage）
+let shrinkTarget = 0;                                                         // 本次生成要追的位元組數（0 = 不減色）
 const SHRINK_STEPS = [256, 192, 128, 96, 64, 48, 32, 24, 16];                 // 依序嘗試的色彩數
 const SHRINK_BINS = 1 << 19;                                                  // 直方圖格數：R5+G5+B5+A4 = 19bit
+
+// 讀下拉目前選的目標（回傳 KB，0 = 不限制；任何異常值都當不限制，絕不誤觸發減色）
+function readShrinkTargetKB() {
+	const sel = document.getElementById('shrinkTarget');
+	if (!sel) return 0;
+	if (sel.selectedIndex < 0) return 0;          // 值被改成選單裡沒有的東西（外部干擾）→ 當不限制
+	const kb = parseInt(sel.value, 10);
+	return (Number.isFinite(kb) && kb > 0) ? kb : 0;
+}
+
+function readShrinkTargetBytes() {
+	return readShrinkTargetKB() * 1024;
+}
+
+// 還原上次選的目標、順手記住這次的選擇（與頁籤記憶／面板收合同一套 localStorage 慣例）
+(function initShrinkTargetSelect() {
+	const sel = document.getElementById('shrinkTarget');
+	if (!sel) return;
+	try {
+		const saved = localStorage.getItem(SHRINK_TARGET_LS_KEY);
+		if (saved !== null && sel.querySelector('option[value="' + saved + '"]')) sel.value = saved;
+	} catch (e) { /* 無痕模式不給讀就算了，維持預設「不限制」 */ }
+	sel.addEventListener('change', function () {
+		try { localStorage.setItem(SHRINK_TARGET_LS_KEY, sel.value); } catch (e) { /* 同上 */ }
+	});
+})();
 
 /**
  * 掃描全部影格，建出一份「共用調色盤」。
@@ -861,7 +900,7 @@ function buildIndexedApng(framesIdx, w, h, pal, delays, loops) {
 }
 
 /**
- * 自動減色主流程：由多到少逐階試色，一達到 300KB 就停。
+ * 自動減色主流程：由多到少逐階試色，一達到所選目標（shrinkTarget）就停。
  * 抖動會讓高頻雜點變多，少數圖片反而變大 —— 超過目標時會再跑一次「無抖動」版本，取小的那個。
  * @param {ArrayBuffer[]} frames 每格 RGBA 像素
  * @param {number} w 寬
@@ -890,7 +929,7 @@ async function buildShrunkApng(frames, w, h, dels, loops, cnum) {
 		}
 		let out = buildIndexedApng(idx, w, h, pal, dels, loops);
 
-		if (out.length > SHRINK_TARGET) {
+		if (out.length > shrinkTarget) {
 			for (let i = 0; i < frames.length; i++) {
 				idx[i] = quantizeFrameToIndexed(frames[i], w, h, lut, false);
 			}
@@ -898,7 +937,7 @@ async function buildShrunkApng(frames, w, h, dels, loops, cnum) {
 			if (plain.length < out.length) out = plain;
 		}
 
-		last = { buf: out.buffer, colors: colors, bytes: out.length, over: out.length > SHRINK_TARGET };
+		last = { buf: out.buffer, colors: colors, bytes: out.length, over: out.length > shrinkTarget };
 		if (!last.over) break;                                 // 達標，不必再往下砍色
 	}
 	return { buf: last.buf, from: from, to: last.colors, bytes: last.bytes, over: last.over };
@@ -914,7 +953,7 @@ async function buildShrunkApng(frames, w, h, dels, loops, cnum) {
 //      GIF 只有 1-bit 透明，所以索引 0 留給透明色，alpha 先照舊二值化（淡入淡出用抖動）。
 // WEBP：沒有調色盤這回事，但可以把影格「先量化成同一組顏色」再交給 canvas 編碼，
 //      等於讓有損壓縮只處理少量色階，檔案自然變小、也不會逐格偏色。
-// 兩者都和 APNG 共用 SHRINK_STEPS／SHRINK_TARGET：逐階降到 300KB 就停手。
+// 兩者都和 APNG 共用 SHRINK_STEPS／shrinkTarget：逐階降到所選目標就停手。
 // ============================================================
 
 /**
@@ -1006,7 +1045,7 @@ function paletteFramesToRgba(framesIdx, pal) {
 }
 
 /**
- * GIF 版的自動減色：二值化 → 共用調色盤 → 逐階降到 300KB。
+ * GIF 版的自動減色：二值化 → 共用調色盤 → 逐階降到所選目標。
  * @param {ArrayBuffer[]} frames 每格 RGBA 像素
  * @param {number} w 寬
  * @param {number} h 高
@@ -1015,7 +1054,7 @@ function paletteFramesToRgba(framesIdx, pal) {
  * @param {number} cnum 「色彩」選單的值（0 = 全彩）；起點不會超過它
  * @param {number} transparentColor 透明色（0xRRGGBB）
  * @param {boolean} fadeDither 文字淡入淡出時，透明改用抖動（與舊 GIF 行為一致）
- * @param {boolean} [tier=true] true = 由 256 逐階降到 300KB；false = 只編一階（cnum 指定的色數）
+ * @param {boolean} [tier=true] true = 由 256 逐階降到所選目標；false = 只編一階（cnum 指定的色數）
  * @returns {Promise<{buf: Uint8Array|null, from: number, to: number, bytes: number, over: boolean, tier: boolean}>}
  */
 async function buildShrunkGif(frames, w, h, dels, loops, cnum, transparentColor, fadeDither, tier = true) {
@@ -1046,14 +1085,14 @@ async function buildShrunkGif(frames, w, h, dels, loops, cnum, transparentColor,
 		let out = shrinkIndexedGif(idx, w, h, rgb, dels, loops);
 		if (!out) return { buf: null, from: from, to: colors, bytes: 0, over: false, tier: tier };
 
-		// 抖動會多出高頻雜點，GIF 的 LZW 不一定吃這套 → 只有在追 300KB 時才多跑一次無抖動版比大小
-		if (tier && out.length > SHRINK_TARGET) {
+		// 抖動會多出高頻雜點，GIF 的 LZW 不一定吃這套 → 只有在追目標大小（tier=true）時才多跑一次無抖動版比大小
+		if (tier && out.length > shrinkTarget) {
 			for (let i = 0; i < bins.length; i++) idx[i] = quantizeFrameToIndexed(bins[i], w, h, lut, false);
 			const plain = shrinkIndexedGif(idx, w, h, rgb, dels, loops);
 			if (plain && plain.length < out.length) out = plain;
 		}
 
-		last = { buf: out, colors: colors, bytes: out.length, over: out.length > SHRINK_TARGET };
+		last = { buf: out, colors: colors, bytes: out.length, over: out.length > shrinkTarget };
 		if (!last.over) break;
 	}
 	return { buf: last.buf, from: from, to: last.colors, bytes: last.bytes, over: last.over, tier: tier };
@@ -1093,7 +1132,7 @@ async function buildShrunkWebp(frames, w, h, dels, loops, cnum, onProgress) {
 		});
 		if (!blob) return { blob: null, from: from, to: colors, bytes: 0, over: true };
 
-		last = { blob: blob, colors: colors, bytes: blob.size, over: blob.size > SHRINK_TARGET };
+		last = { blob: blob, colors: colors, bytes: blob.size, over: blob.size > shrinkTarget };
 		if (!last.over) break;                          // 已在一階之內達標
 	}
 	return { blob: last.blob, from: from, to: last.colors, bytes: last.bytes, over: last.over };
@@ -1167,13 +1206,14 @@ makeBtn.addEventListener('click', async () => {
 
 		status.innerHTML = t('encoding');
 		let buf, shrink = null;
-		// 「自動減色到 300KB 以下」勾選時走自建的共用調色盤編碼（見檔頭 buildShrunkApng 那一段）；
-		// 沒勾、或 pako 沒載入成功時，完全照舊走 UPNG.encode，輸出與舊版一模一樣
-		const autoShrink = document.getElementById('autoShrink');
-		if (autoShrink && autoShrink.checked && typeof pako !== 'undefined') {
+		// 選了「檔案大小上限」才走自建的共用調色盤編碼（見檔頭 buildShrunkApng 那一段）；
+		// 選「不限制」（0）、或 pako 沒載入成功時，完全照舊走 UPNG.encode，輸出與舊版一模一樣。
+		// 目標只在這裡讀一次，後面的 GIF 分支共用同一個 shrinkTarget。
+		shrinkTarget = readShrinkTargetBytes();
+		if (shrinkTarget > 0 && typeof pako !== 'undefined') {
 			const r = await buildShrunkApng(frames, w, h, dels, loops, cnum);
 			buf = r.buf;
-			shrink = { from: r.from, to: r.to, kb: Math.round(r.bytes / 1024), over: r.over };
+			shrink = { from: r.from, to: r.to, kb: Math.round(r.bytes / 1024), over: r.over, targetKB: Math.round(shrinkTarget / 1024) };
 		} else {
 			buf = UPNG.encode(frames, w, h, cnum, dels);
 			// UPNG 不支援 loops，自己事後改 acTL
@@ -1254,10 +1294,11 @@ makeBtn.addEventListener('click', async () => {
 		const tb = transparentColor & 0xFF;
 
 		// 有 omggif 就一律走自己寫的 GIF（整份只帶一張全域色表，disposal 也由我們控制）：
-		// 勾了「自動減色」才逐階降到 300KB；沒勾就是「色彩」設定那個色數，一次編完
+		// 選了目標大小才逐階降色；選「不限制」就是「色彩」設定那個色數，一次編完（tier=false）
+		// shrinkTarget 已在 APNG 分支開頭讀好，這裡直接共用，GIF 與 APNG 追的是同一個目標
 		if (typeof GifWriter !== 'undefined') {
 			const gifRes = await buildShrunkGif(frames, w, h, dels, loops, cnum,
-				transparentColor, fadeDither, !!(autoShrink && autoShrink.checked));
+				transparentColor, fadeDither, shrinkTarget > 0);
 			if (gifRes.buf) {
 				const gifBlob = new Blob([gifRes.buf], { type: 'image/gif' });
 				const gifUrl = URL.createObjectURL(gifBlob);
@@ -1265,10 +1306,11 @@ makeBtn.addEventListener('click', async () => {
 				downloadGifLink.download = 'eggshell-' + randomId(8) + '.gif';
 				downloadGifLink.style.display = 'inline-block';
 				try { window._currentGifBlob = gifBlob; } catch (e) { /* 分享用，失敗不影響 */ }
-				// 狀態列平常會還原成 APNG 的結果；只有「追 300KB」追不到才留在這則提醒
+				// 狀態列平常會還原成 APNG 的結果；只有「追目標大小」追不到才留在這則提醒
 				if (gifRes.tier && gifRes.over) {
 					status.innerHTML = t('doneShrinkMissFmt', {
-						fmt: 'GIF', to: gifRes.to, kb: Math.round(gifRes.bytes / 1024)
+						fmt: 'GIF', to: gifRes.to, kb: Math.round(gifRes.bytes / 1024),
+						target: Math.round(shrinkTarget / 1024)
 					});
 				} else {
 					renderApngSummary();
@@ -1378,10 +1420,11 @@ if (downloadWebpLink) {
 			const total = webpSource.frames.length;
 			status.innerHTML = t('webpEncoding', { i: 0, n: total });
 
-			// 勾了「自動減色」→ 先把影格量化成同一組顏色再編（逐階降到 300KB，見 buildShrunkWebp）；
-			// 沒勾就照原本的一條直線編碼，品質仍依「色彩」設定
-			const autoShrinkOn = !!(document.getElementById('autoShrink') && document.getElementById('autoShrink').checked)
-				&& typeof pako !== 'undefined';
+			// 選了「檔案大小上限」→ 先把影格量化成同一組顏色再編（逐階降到該目標，見 buildShrunkWebp）；
+			// 選「不限制」就照原本的一條直線編碼，品質仍依「色彩」設定。
+			// WEBP 是獨立的下載鈕（生成後才按），所以這裡自己再讀一次選單，不沿用 APNG 那次的值。
+			shrinkTarget = readShrinkTargetBytes();
+			const autoShrinkOn = shrinkTarget > 0 && typeof pako !== 'undefined';
 			let blob, shrinkInfo = null;
 			if (autoShrinkOn) {
 				const r = await buildShrunkWebp(
@@ -1390,7 +1433,11 @@ if (downloadWebpLink) {
 					function (done, n) { status.innerHTML = t('webpEncoding', { i: done, n: n }); }
 				);
 				blob = r.blob;
-				if (blob) shrinkInfo = { from: r.from, to: r.to, kb: Math.round(r.bytes / 1024), over: r.over };
+				if (blob) shrinkInfo = {
+					from: r.from, to: r.to, kb: Math.round(r.bytes / 1024), over: r.over,
+					// 記住換算後的目標，讓「超過 XXXKB」講的是當下這個選擇
+					targetKB: Math.round(shrinkTarget / 1024)
+				};
 			} else {
 				blob = await window.WebpEncoder.encode({
 					frames: webpSource.frames,
@@ -1421,10 +1468,12 @@ if (downloadWebpLink) {
 			// 下載已開始才回收；太早 revoke 會讓部分瀏覽器抓到空檔
 			setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
 
-			// 減色過就講「從幾色降到幾色、實際幾 KB」；沒減色維持原本的完成訊息
-			if (shrinkInfo) {
+			// 減色過就講「從幾色降到幾色、實際幾 KB」；沒減色維持原本的完成訊息。
+			// 同 APNG：from === to（第一階就達標）不算減色，走原本那句「已下載 WEBP（約 x KB）」
+			if (shrinkInfo && (shrinkInfo.over || shrinkInfo.from !== shrinkInfo.to)) {
 				status.innerHTML = t(shrinkInfo.over ? 'doneShrinkMissFmt' : 'doneShrinkFmt', {
-					fmt: 'WEBP', from: shrinkInfo.from, to: shrinkInfo.to, kb: shrinkInfo.kb
+					fmt: 'WEBP', from: shrinkInfo.from, to: shrinkInfo.to, kb: shrinkInfo.kb,
+					target: shrinkInfo.targetKB
 				});
 			} else {
 				status.innerHTML = t('webpDone', { kb: Math.round(blob.size / 1024) });

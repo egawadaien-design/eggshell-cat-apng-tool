@@ -1,10 +1,13 @@
 <!--
 	@author: [DaiEn]
-	@Date: 2026-11-26
-	@Correction: 53
+	@Date: 2026-12-02
+	@Correction: 54
 
 	蛋殼喵 APNG 工具 — 多國語言版
-	本次修正：修掉「APNG／GIF／WEBP 減色後有顏色的地方也變透明」——量化器把實心與羽化邊分開統計、
+	本次修正：「自動減色到 300KB 以下」勾選改成「檔案大小上限（自動減色）」下拉——
+	          不限制（預設）／1MB／500KB／300KB，APNG／GIF／WEBP 共用同一個目標；
+	          預設「不限制」等於舊版未勾選，輸出與舊版一模一樣；apng.css／i18n.js／apng-encoder.js 版本號推新（20261202a）
+	上次修正：修掉「APNG／GIF／WEBP 減色後有顏色的地方也變透明」——量化器把實心與羽化邊分開統計、
 	          查表依 alpha 分組，apng-encoder 版本號推新（20261126d）
 	上次修正：把上面那個「自動減色到 300KB 以下」擴到 GIF／WEBP——
 	          說明文字改寫成「APNG／GIF／WEBP 都適用」，腳本版本號推新（i18n／apng-encoder）
@@ -90,7 +93,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon/512x512.png">
 
 <!-- 樣式 -->
-<link rel="stylesheet" href="css/apng.css?v=20261126a">
+<link rel="stylesheet" href="css/apng.css?v=20261202a">
 
 <!-- 第三方 CDN：APNG / GIF 編碼解碼 -->
 <script src="https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js"></script>
@@ -103,7 +106,7 @@
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 
 <!-- 多國語言 -->
-<script src="js/i18n.js?v=20261126b"></script>
+<script src="js/i18n.js?v=20261202a"></script>
 
 <!-- Supabase：JS 庫 + 金鑰設定 -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -374,15 +377,19 @@
 				</div>
 				<small class="gs-hint" data-i18n="gsTrimHint">例：填 1 會保留 1 格、刪掉 1 格（交錯）；填 2 會保留 2 格、刪掉 1 格</small>
 
-				<!-- 通用設置：自動減色（共用調色盤＋有序抖動），勾選才啟用；
-				     未勾選時輸出完全照「基本設定」的色彩走，行為與舊版一致 -->
-				<div class="gs-row gs-check-row">
-					<label class="gs-check" for="autoShrink">
-						<input type="checkbox" id="autoShrink">
-						<span data-i18n="autoShrinkLabel">自動減色到 300KB 以下</span>
-					</label>
+				<!-- 通用設置：檔案大小上限（自動減色）——預設 0＝不限制，完全照「基本設定」的色彩輸出；
+				     選了目標才走「共用一組調色盤＋有序抖動」逐階降色，APNG／GIF／WEBP 共用同一個目標。
+				     選項值單位是 KB（1MB 寫 1024），由 apng-encoder.js 的 readShrinkTargetKB() 讀取 -->
+				<div class="gs-row gs-select-row">
+					<label class="gs-select-label" for="shrinkTarget" data-i18n="shrinkLabel">檔案大小上限（自動減色）</label>
+					<select id="shrinkTarget">
+						<option value="0" data-i18n="shrinkOptOff">不限制（依「色彩」設定）</option>
+						<option value="1024" data-i18n="shrinkOpt1M">自動減色到 1MB 以下</option>
+						<option value="500" data-i18n="shrinkOpt500">自動減色到 500KB 以下</option>
+						<option value="300" data-i18n="shrinkOpt300">自動減色到 300KB 以下</option>
+					</select>
 				</div>
-				<small class="gs-hint" data-i18n="autoShrinkHint">勾選後會把 APNG／GIF／WEBP 都用「共用一組調色盤＋抖動」逐階降低色彩數，盡量壓到 300KB 以下；未勾選則依「色彩」設定輸出</small>
+				<small class="gs-hint" data-i18n="shrinkHint">選了目標後，APNG／GIF／WEBP 會共用一組調色盤＋抖動，逐階降低色彩數逼近該大小；色階只有 9 段（256→16），實際可能停在相鄰一段。LINE 動態貼圖建議選 300KB。</small>
 			</div>
 
 			<!-- 檔案清單（預設隱藏，動態顯示） -->
@@ -1001,7 +1008,7 @@
 <script src="js/text-overlay.js?v=20261125b"></script>
 <script src="js/apng-frames.js?v=20261126a"></script>
 <script src="js/frame-offset.js?v=20261125b"></script>
-<script src="js/apng-encoder.js?v=20261126d"></script>
+<script src="js/apng-encoder.js?v=20261202a"></script>
 <script src="js/webp-encoder.js?v=20261125b"></script>
 <script src="js/png-editor.js?v=20261125g"></script>
 <script src="js/fx.js?v=20261125b"></script>

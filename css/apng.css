@@ -1,8 +1,10 @@
 /*
 	@author: [DaiEn]
-	@Date: 2026-11-26
-	@Correction: 53
-		本次修正：通用設置新增「自動減色」勾選列的樣式 .gs-check-row／.gs-check——
+	@Date: 2026-12-02
+	@Correction: 54
+		本次修正：「檔案大小上限（自動減色）」由勾選改成下拉，樣式 .gs-check-row／.gs-check 換成 .gs-select-row——
+		          一行式（標籤彈性撐滿、下拉靠右固定 32px 高），窄螢幕自動換行；舊勾選樣式整段移除
+		上次修正：通用設置新增「自動減色」勾選列的樣式 .gs-check-row／.gs-check——
 		          覆寫 .settings-group label 的 display:block 與 input 的 width:100%，讓勾選框維持原尺寸、文字不換行
 		上次修正：#pngDownloadIcon 補進「下載按鈕專屬顏色」選擇器（深綠 rgb(20,100,80)）與 hover（rgb(14,75,60)），
 		          與 #pngDownloadPng 完全同色——它雖有 .secondary，但只有被列進這組才會變綠
@@ -941,29 +943,26 @@ button.secondary:hover { background: #8a6a7a; }
 }
 .gs-hint { display: block; margin-top: 6px; }
 
-/* 通用設置：自動減色勾選列（.gs-check-row > label.gs-check > checkbox + 文字）
-   .settings-group label 預設 display:block + margin-top:8px、input 預設 width:100%，
-   這裡全部覆寫掉，否則勾選框會被拉成整條、文字也換行 */
-.gs-check-row { display: flex; align-items: center; margin-top: 10px; }
-.gs-check {
-	display: flex;
-	align-items: flex-start;       /* 英文／泰文標籤較長會折行，勾選框對齊第一行 */
-	gap: 6px;
+/* 通用設置：檔案大小上限（自動減色）下拉列（.gs-select-row > label + select）
+   .settings-group label 預設 display:block + margin-top:8px、select 預設 width:100%，
+   這裡覆寫成一行式：標籤彈性撐滿、下拉靠右；英文／泰文標籤較長時下拉自動換到下一行 */
+.gs-select-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.gs-select-row .gs-select-label {
+	display: block;
+	flex: 1 1 auto;
+	min-width: 0;
 	margin: 0;
-	padding: 0;
 	font-size: 12px;
 	color: #806070;
-	cursor: pointer;
+	line-height: 1.45;
 }
-.gs-check span { flex: 1 1 auto; min-width: 0; line-height: 1.45; }
-.gs-check input[type="checkbox"] {
+.gs-select-row select {
 	width: auto;
-	height: 15px;
-	margin: 1px 0 0;
-	padding: 0;
-	flex: 0 0 auto;
-	accent-color: #ef9fba;
-	cursor: pointer;
+	max-width: 100%;
+	flex: 0 1 auto;
+	height: 32px;
+	padding: 0 8px;
+	font-size: 13px;
 }
 
 .file-list {

@@ -1,8 +1,12 @@
 /*
 	@author: [DaiEn]
-	@Date: 2026-11-26
-	@Correction: 76
-		本次修正：自動減色擴到 GIF／WEBP——新增 shrinkTryingFmt／doneShrinkFmt／doneShrinkMissFmt × 五語系，
+	@Date: 2026-12-02
+	@Correction: 77
+		本次修正：「自動減色到 300KB 以下」改成「檔案大小上限（自動減色）」下拉——
+		　　　　　移除 autoShrinkLabel／autoShrinkHint，新增 shrinkLabel／shrinkOptOff／shrinkOpt1M／
+		　　　　　shrinkOpt500／shrinkOpt300／shrinkHint × 五語系；doneShrinkMiss／doneShrinkMissFmt
+		　　　　　原本寫死的 300KB 改成 {target} 插值
+		上次修正：自動減色擴到 GIF／WEBP——新增 shrinkTryingFmt／doneShrinkFmt／doneShrinkMissFmt × 五語系，
 		　　　　　autoShrinkHint 改寫成「APNG／GIF／WEBP 都適用」
 		上次修正：通用設置新增「自動減色」5 條 key——autoShrinkLabel／autoShrinkHint／shrinkTrying／
 		　　　　　doneShrink／doneShrinkMiss × 五語系
@@ -2100,58 +2104,79 @@ Object.assign(I18N['th'], {
 
 
 // ============================================================
-// 通用設置「自動減色到 300KB 以下」的字串（2026-11-26）
-// 勾選框本身＋生成過程中的狀態＋成功／未達標兩種結果
+// 通用設置「檔案大小上限（自動減色）」的字串（2026-12-02）
+// 下拉本身＋生成過程中的狀態＋成功／未達標兩種結果
+// 未達標訊息不再寫死 300KB，改用 {target} 由呼叫端帶入（1MB／500／300）
 // ============================================================
 Object.assign(I18N['zh-TW'], {
-	autoShrinkLabel: '自動減色到 300KB 以下',
-	autoShrinkHint: '勾選後會把 APNG／GIF／WEBP 都用「共用一組調色盤＋抖動」逐階降低色彩數，盡量壓到 300KB 以下；未勾選則依「色彩」設定輸出',
+	shrinkLabel: '檔案大小上限（自動減色）',
+	shrinkHint: '選了目標後，APNG／GIF／WEBP 會共用一組調色盤＋抖動，逐階降低色彩數逼近該大小；色階只有 9 段（256→16），實際可能停在相鄰一段。LINE 動態貼圖建議選 300KB。',
+	shrinkOptOff: '不限制（依「色彩」設定）',
+	shrinkOpt1M: '自動減色到 1MB 以下',
+	shrinkOpt500: '自動減色到 500KB 以下',
+	shrinkOpt300: '自動減色到 300KB 以下',
 	shrinkTrying: '自動減色中：{n} 色…',
 	doneShrink: '<small class="cat cat-018"></small>&nbsp;完成！共 {n} 影格（自動減色 {from} → {to} 色，{kb} KB）',
-	doneShrinkMiss: '<small class="cat cat-030"></small>&nbsp;已降到 {to} 色仍為 {kb} KB，超過 300KB；可再縮小「輸出尺寸」或減少影格',
+	doneShrinkMiss: '<small class="cat cat-030"></small>&nbsp;已降到 {to} 色仍為 {kb} KB，超過 {target}KB；可再縮小「輸出尺寸」或減少影格',
 	shrinkTryingFmt: '自動減色中（{fmt}）：{n} 色…',
 	doneShrinkFmt: '<small class="cat cat-018"></small>&nbsp;{fmt} 完成！（自動減色 {from} → {to} 色，{kb} KB）',
-	doneShrinkMissFmt: '<small class="cat cat-030"></small>&nbsp;{fmt} 已降到 {to} 色仍為 {kb} KB，超過 300KB'
+	doneShrinkMissFmt: '<small class="cat cat-030"></small>&nbsp;{fmt} 已降到 {to} 色仍為 {kb} KB，超過 {target}KB'
 });
 Object.assign(I18N['zh-CN'], {
-	autoShrinkLabel: '自动减色到 300KB 以下',
-	autoShrinkHint: '勾选后会把 APNG／GIF／WEBP 都用「共用一组调色盘＋抖动」逐阶降低颜色数，尽量压到 300KB 以下；未勾选则依「色彩」设置输出',
+	shrinkLabel: '文件大小上限（自动减色）',
+	shrinkHint: '选了目标后，APNG／GIF／WEBP 会共用一组调色盘＋抖动，逐阶降低颜色数逼近该大小；色阶只有 9 段（256→16），实际可能停在相邻一段。LINE 动态贴图建议选 300KB。',
+	shrinkOptOff: '不限制（依“颜色”设置）',
+	shrinkOpt1M: '自动减色到 1MB 以下',
+	shrinkOpt500: '自动减色到 500KB 以下',
+	shrinkOpt300: '自动减色到 300KB 以下',
 	shrinkTrying: '自动减色中：{n} 色…',
 	doneShrink: '<small class="cat cat-018"></small>&nbsp;完成！共 {n} 帧（自动减色 {from} → {to} 色，{kb} KB）',
-	doneShrinkMiss: '<small class="cat cat-030"></small>&nbsp;已降到 {to} 色仍为 {kb} KB，超过 300KB；可再缩小「输出尺寸」或减少帧数',
+	doneShrinkMiss: '<small class="cat cat-030"></small>&nbsp;已降到 {to} 色仍为 {kb} KB，超过 {target}KB；可再缩小“输出尺寸”或减少帧数',
 	shrinkTryingFmt: '自动减色中（{fmt}）：{n} 色…',
 	doneShrinkFmt: '<small class="cat cat-018"></small>&nbsp;{fmt} 完成！（自动减色 {from} → {to} 色，{kb} KB）',
-	doneShrinkMissFmt: '<small class="cat cat-030"></small>&nbsp;{fmt} 已降到 {to} 色仍为 {kb} KB，超过 300KB'
+	doneShrinkMissFmt: '<small class="cat cat-030"></small>&nbsp;{fmt} 已降到 {to} 色仍为 {kb} KB，超过 {target}KB'
 });
 Object.assign(I18N['en'], {
-	autoShrinkLabel: 'Auto-reduce colors to under 300KB',
-	autoShrinkHint: 'When checked, APNG, GIF and WEBP all share one palette with dithering and step the color count down until each fits in 300KB. Unchecked keeps exactly what the "Colors" setting produces.',
+	shrinkLabel: 'File size limit (auto-reduce colors)',
+	shrinkHint: 'Once a target is picked, APNG / GIF / WEBP share one palette with dithering and step the color count down toward it. There are only 9 color tiers (256→16), so the result may stop one tier short. For LINE animated stickers, 300KB is a safe choice.',
+	shrinkOptOff: 'No limit (follows "Colors")',
+	shrinkOpt1M: 'Auto-reduce to under 1MB',
+	shrinkOpt500: 'Auto-reduce to under 500KB',
+	shrinkOpt300: 'Auto-reduce to under 300KB',
 	shrinkTrying: 'Auto-reducing: {n} colors…',
 	doneShrink: '<small class="cat cat-018"></small>&nbsp;Done! {n} frames (auto-reduced {from} → {to} colors, {kb} KB)',
-	doneShrinkMiss: '<small class="cat cat-030"></small>&nbsp;Dropped to {to} colors but the file is still {kb} KB (over 300KB). Try a smaller output size or fewer frames.',
+	doneShrinkMiss: '<small class="cat cat-030"></small>&nbsp;Dropped to {to} colors but the file is still {kb} KB (over {target}KB). Try a smaller output size or fewer frames.',
 	shrinkTryingFmt: 'Auto-reducing {fmt}: {n} colors…',
 	doneShrinkFmt: '<small class="cat cat-018"></small>&nbsp;{fmt} done! (auto-reduced {from} → {to} colors, {kb} KB)',
-	doneShrinkMissFmt: '<small class="cat cat-030"></small>&nbsp;{fmt} dropped to {to} colors but is still {kb} KB (over 300KB).'
+	doneShrinkMissFmt: '<small class="cat cat-030"></small>&nbsp;{fmt} dropped to {to} colors but is still {kb} KB (over {target}KB).'
 });
 Object.assign(I18N['ja'], {
-	autoShrinkLabel: '300KB 以下に自動減色',
-	autoShrinkHint: 'チェックすると APNG／GIF／WEBP すべてで 1 つのパレットを共有してディザをかけ、色数を段階的に下げて 300KB 以下に収めます。未チェックなら「色数」の設定どおりに出力します。',
+	shrinkLabel: 'ファイルサイズ上限（自動減色）',
+	shrinkHint: '目標を選ぶと APNG／GIF／WEBP が 1 つのパレットとディザを共有し、色数を段階的に下げて近づけます。色数は 9 段階（256→16）しかないため、隣の段階で止まることがあります。LINE のアニメーションスタンプは 300KB がおすすめです。',
+	shrinkOptOff: '制限なし（「色数」の設定どおり）',
+	shrinkOpt1M: '1MB 以下に自動減色',
+	shrinkOpt500: '500KB 以下に自動減色',
+	shrinkOpt300: '300KB 以下に自動減色',
 	shrinkTrying: '自動減色中：{n} 色…',
 	doneShrink: '<small class="cat cat-018"></small>&nbsp;完了！全 {n} フレーム（自動減色 {from} → {to} 色、{kb} KB）',
-	doneShrinkMiss: '<small class="cat cat-030"></small>&nbsp;{to} 色まで下げても {kb} KB で 300KB を超えています。「出力サイズ」を小さくするかフレームを減らしてください。',
+	doneShrinkMiss: '<small class="cat cat-030"></small>&nbsp;{to} 色まで下げても {kb} KB で {target}KB を超えています。「出力サイズ」を小さくするかフレームを減らしてください。',
 	shrinkTryingFmt: '自動減色中（{fmt}）：{n} 色…',
 	doneShrinkFmt: '<small class="cat cat-018"></small>&nbsp;{fmt} 完了！（自動減色 {from} → {to} 色、{kb} KB）',
-	doneShrinkMissFmt: '<small class="cat cat-030"></small>&nbsp;{fmt} は {to} 色まで下げても {kb} KB で 300KB を超えています。'
+	doneShrinkMissFmt: '<small class="cat cat-030"></small>&nbsp;{fmt} は {to} 色まで下げても {kb} KB で {target}KB を超えています。'
 });
 Object.assign(I18N['th'], {
-	autoShrinkLabel: 'ลดสีอัตโนมัติให้ต่ำกว่า 300KB',
-	autoShrinkHint: 'เมื่อติ๊ก APNG／GIF／WEBP จะใช้พาเลตต์ร่วมกันพร้อมดิเทอร์ริง และลดจำนวนสีลงทีละขั้นให้เหลือไม่เกิน 300KB ถ้าไม่ติ๊กจะออกตามค่าที่ตั้งใน «สี»',
+	shrinkLabel: 'ขีดจำกัดขนาดไฟล์ (ลดสีอัตโนมัติ)',
+	shrinkHint: 'เมื่อเลือกเป้าหมาย APNG／GIF／WEBP จะใช้พาเลตต์ร่วมกันพร้อมดิเทอร์ริง และลดจำนวนสีลงทีละขั้นเพื่อให้ใกล้เป้านั้น ระดับสีมีเพียง 9 ขั้น (256→16) จึงอาจหยุดที่ขั้นข้างเคียง สติกเกอร์เคลื่อนไหว LINE แนะนำ 300KB',
+	shrinkOptOff: 'ไม่จำกัด (ใช้ค่าที่ตั้งใน «สี»)',
+	shrinkOpt1M: 'ลดสีอัตโนมัติให้ต่ำกว่า 1MB',
+	shrinkOpt500: 'ลดสีอัตโนมัติให้ต่ำกว่า 500KB',
+	shrinkOpt300: 'ลดสีอัตโนมัติให้ต่ำกว่า 300KB',
 	shrinkTrying: 'กำลังลดสีอัตโนมัติ: {n} สี…',
 	doneShrink: '<small class="cat cat-018"></small>&nbsp;เสร็จสิ้น! ทั้งหมด {n} เฟรม (ลดสี {from} → {to} สี, {kb} KB)',
-	doneShrinkMiss: '<small class="cat cat-030"></small>&nbsp;ลดถึง {to} สีแล้วยังได้ {kb} KB เกิน 300KB ลองลด «ขนาดเอาต์พุต» หรือลดจำนวนเฟรม',
+	doneShrinkMiss: '<small class="cat cat-030"></small>&nbsp;ลดถึง {to} สีแล้วยังได้ {kb} KB เกิน {target}KB ลองลด «ขนาดเอาต์พุต» หรือลดจำนวนเฟรม',
 	shrinkTryingFmt: 'กำลังลดสีอัตโนมัติ ({fmt}): {n} สี…',
 	doneShrinkFmt: '<small class="cat cat-018"></small>&nbsp;{fmt} เสร็จสิ้น! (ลดสี {from} → {to} สี, {kb} KB)',
-	doneShrinkMissFmt: '<small class="cat cat-030"></small>&nbsp;{fmt} ลดถึง {to} สีแล้วยังได้ {kb} KB เกิน 300KB'
+	doneShrinkMissFmt: '<small class="cat cat-030"></small>&nbsp;{fmt} ลดถึง {to} สีแล้วยังได้ {kb} KB เกิน {target}KB'
 });
 
 
